@@ -1,0 +1,260 @@
+syntax = "proto3";
+
+package rehearsal.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/BogdanPozhidaev/payout-rehearsal/engine/internal/gen/rehearsal/v1;rehearsalv1";
+
+service RehearsalService {
+  rpc Run(RunRequest) returns (RunResponse);
+}
+
+message RunRequest {
+  string request_id = 1;
+  uint32 contract_revision = 2;
+  ReplaySpec spec = 3;
+  repeated Balance opening_balances = 4;
+  repeated Event events = 5;
+  repeated PayoutOutcome expected_outcomes = 6;
+  InputManifest manifest = 7;
+  repeated ConfirmedLink confirmed_links = 8;
+}
+
+message ReplaySpec {
+  google.protobuf.Timestamp switch_at = 1;
+  google.protobuf.Timestamp report_at = 2;
+
+  oneof mode {
+    SimulationSpec simulation = 3;
+    ObservedSpec observed = 4;
+  }
+}
+
+message SimulationSpec {
+  string baseline_policy_version = 1;
+  string candidate_policy_version = 2;
+}
+
+message ObservedSpec {
+  string baseline_stream_id = 1;
+  string candidate_stream_id = 2;
+}
+
+message Money {
+  optional int64 minor_units = 1;
+  string currency = 2;
+}
+
+message PayoutIntentId {
+  string value = 1;
+}
+
+message AttemptId {
+  string value = 1;
+}
+
+message TransferRef {
+  string provider_id = 1;
+  string provider_account_id = 2;
+  string transfer_id = 3;
+}
+
+message Balance {
+  string merchant_id = 1;
+  Money amount = 2;
+}
+
+message SourcePosition {
+  string source_id = 1;
+  string record_id = 2;
+  optional uint64 sequence = 3;
+}
+
+message SourceCoverage {
+  string source_id = 1;
+  google.protobuf.Timestamp from_inclusive = 2;
+  google.protobuf.Timestamp through_inclusive = 3;
+  CoverageStatus status = 4;
+  string sha256_hex = 5;
+}
+
+enum CoverageStatus {
+  COVERAGE_STATUS_UNSPECIFIED = 0;
+  COVERAGE_STATUS_COMPLETE = 1;
+  COVERAGE_STATUS_PARTIAL = 2;
+}
+
+message InputManifest {
+  string dataset_id = 1;
+  repeated SourceCoverage sources = 2;
+}
+
+message ConfirmedLink {
+  PayoutIntentId payout_intent_id = 1;
+  TransferRef transfer = 2;
+  google.protobuf.Timestamp observed_at = 3;
+  repeated string evidence_ids = 4;
+}
+
+message Event {
+  string event_id = 1;
+  string stream_id = 2;
+  SourcePosition source = 3;
+  google.protobuf.Timestamp occurred_at = 4;
+  google.protobuf.Timestamp observed_at = 5;
+
+  oneof body {
+    PayoutRequested payout_requested = 6;
+    AttemptDispatched attempt_dispatched = 7;
+    ProviderObservation provider_observation = 8;
+    SettlementConfirmed settlement_confirmed = 9;
+    ReturnConfirmed return_confirmed = 10;
+  }
+}
+
+message PayoutRequested {
+  PayoutIntentId payout_intent_id = 1;
+  string merchant_id = 2;
+  Money amount = 3;
+}
+
+message AttemptDispatched {
+  PayoutIntentId payout_intent_id = 1;
+  AttemptId attempt_id = 2;
+  string provider_id = 3;
+  string provider_account_id = 4;
+}
+
+enum ProviderStatus {
+  PROVIDER_STATUS_UNSPECIFIED = 0;
+  PROVIDER_STATUS_ACCEPTED = 1;
+  PROVIDER_STATUS_REJECTED = 2;
+  PROVIDER_STATUS_EXPECTED_SETTLEMENT = 3;
+  PROVIDER_STATUS_FAILED = 4;
+  PROVIDER_STATUS_UNMAPPED = 5;
+}
+
+message ProviderObservation {
+  AttemptId attempt_id = 1;
+  TransferRef transfer = 2;
+  ProviderStatus status = 3;
+  string raw_status = 4;
+}
+
+message SettlementConfirmed {
+  TransferRef transfer = 1;
+  string settlement_ref = 2;
+  Money amount = 3;
+}
+
+message ReturnConfirmed {
+  TransferRef transfer = 1;
+  string settlement_ref = 2;
+  string return_ref = 3;
+  Money amount = 4;
+}
+
+enum PayoutState {
+  PAYOUT_STATE_UNSPECIFIED = 0;
+  PAYOUT_STATE_PENDING = 1;
+  PAYOUT_STATE_SETTLED = 2;
+  PAYOUT_STATE_RETURNED = 3;
+  PAYOUT_STATE_FAILED = 4;
+  PAYOUT_STATE_INDETERMINATE = 5;
+}
+
+message PayoutOutcome {
+  PayoutIntentId payout_intent_id = 1;
+  PayoutState state = 2;
+  Money net_paid = 3;
+  optional uint32 settled_transfer_count = 4;
+}
+
+message RunResponse {
+  string request_id = 1;
+  uint32 contract_revision = 2;
+  string engine_version = 3;
+  RunResult result = 4;
+}
+
+message RunResult {
+  RunStatus status = 1;
+  ReplayResult baseline = 2;
+  ReplayResult candidate = 3;
+  repeated Finding findings = 4;
+}
+
+enum RunStatus {
+  RUN_STATUS_UNSPECIFIED = 0;
+  RUN_STATUS_NO_FINDINGS = 1;
+  RUN_STATUS_DISCREPANCY_FOUND = 2;
+  RUN_STATUS_INSUFFICIENT_EVIDENCE = 3;
+}
+
+message ReplayResult {
+  repeated PayoutOutcome outcomes = 1;
+  repeated Balance closing_balances = 2;
+  repeated Posting postings = 3;
+  repeated Decision decisions = 4;
+}
+
+message Posting {
+  string posting_id = 1;
+  PayoutIntentId payout_intent_id = 2;
+  google.protobuf.Timestamp effective_at = 3;
+  string debit_account_id = 4;
+  string credit_account_id = 5;
+  Money amount = 6;
+  repeated string evidence_ids = 7;
+}
+
+enum DecisionCode {
+  DECISION_CODE_UNSPECIFIED = 0;
+  DECISION_CODE_DISPATCH = 1;
+  DECISION_CODE_WAIT_FOR_EVIDENCE = 2;
+  DECISION_CODE_APPLY_SETTLEMENT = 3;
+  DECISION_CODE_APPLY_RETURN = 4;
+  DECISION_CODE_IGNORE_DUPLICATE_EVENT = 5;
+}
+
+message Decision {
+  string rule_id = 1;
+  PayoutIntentId payout_intent_id = 2;
+  google.protobuf.Timestamp observed_at = 3;
+  DecisionCode code = 4;
+  repeated string evidence_ids = 5;
+}
+
+enum FindingCode {
+  FINDING_CODE_UNSPECIFIED = 0;
+  FINDING_CODE_DUPLICATE_SETTLEMENT = 1;
+  FINDING_CODE_PAYOUT_MISMATCH = 2;
+  FINDING_CODE_BALANCE_MISMATCH = 3;
+  FINDING_CODE_INSUFFICIENT_EVIDENCE = 4;
+  FINDING_CODE_CONFLICTING_EVENT = 5;
+  FINDING_CODE_OVERDUE_PAYOUT = 6;
+}
+
+enum FindingSide {
+  FINDING_SIDE_UNSPECIFIED = 0;
+  FINDING_SIDE_BASELINE = 1;
+  FINDING_SIDE_CANDIDATE = 2;
+  FINDING_SIDE_COMPARISON = 3;
+}
+
+message Finding {
+  FindingCode code = 1;
+  string rule_id = 2;
+  FindingSide side = 3;
+  repeated string evidence_ids = 4;
+
+  oneof subject {
+    PayoutIntentId payout_intent_id = 5;
+    string merchant_id = 6;
+    string source_id = 7;
+  }
+
+  Money amount_delta = 8;
+  string financial_effect_id = 9;
+}

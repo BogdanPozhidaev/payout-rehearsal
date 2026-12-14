@@ -1,0 +1,14 @@
+/.venv/
+/.build/
+/.local/
+/data/
+/reports/
+/.env
+/.env.*
+__pycache__/
+.pytest_cache/
+*.pyc
+*.pem
+*.key
+.DS_Store
+Thumbs.db
