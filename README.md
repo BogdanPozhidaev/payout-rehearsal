@@ -58,3 +58,7 @@ python tools/check_contract.py
 [Contributing](CONTRIBUTING.md) · [Data handling and private reports](SECURITY.md) · [MIT license](LICENSE)
 
 The original macaque illustration is a quiet tribute to [Punch of Ichikawa Zoo](https://www.city.ichikawa.lg.jp/uploaded/attachment/63035.pdf).
+
+## Offline data analysis
+
+[Explore timeout risk with pandas and SciPy](docs/RESEARCH.md). Generate a seeded cohort, validate four tabular formats, inspect provider-level rates and export separate features and labels. The optional PostgreSQL snapshot store is independent of the replay service.
