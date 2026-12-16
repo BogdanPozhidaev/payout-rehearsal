@@ -5,7 +5,7 @@ from dataclasses import asdict
 import json
 from pathlib import Path
 import sqlite3
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from ..application import Evidence, Report, RunRecord, RunStatus, RunSummary
 
@@ -48,7 +48,7 @@ class SQLiteRuns:
                 for run_id, created, dataset, status in rows]
 
     @staticmethod
-    def decode(row) -> RunRecord:
+    def decode(row: Tuple[str, str, str]) -> RunRecord:
         run_id, created, payload = row
         report = json.loads(payload)
         report["status"] = RunStatus(report["status"])

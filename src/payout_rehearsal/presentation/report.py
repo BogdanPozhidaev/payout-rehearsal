@@ -1,12 +1,13 @@
 """Render stored results without recalculating financial decisions."""
 
 from dataclasses import asdict
+from datetime import datetime
 import csv
 import io
 import json
-from typing import Any, Dict, Iterable, List
+from typing import Dict, Iterable, List, TypedDict
 
-from ..application import RunRecord
+from ..application import DecisionView, MoneyView, RunRecord
 
 
 STATUS_LABELS = {
@@ -23,7 +24,7 @@ def label(value: str) -> str:
     return STATUS_LABELS.get(value, value)
 
 
-def money(amount: Dict[str, str]) -> str:
+def money(amount: MoneyView) -> str:
     value = int(amount["minorUnits"])
     sign = "−" if value < 0 else ""
     whole, fractions = divmod(abs(value), 100)
@@ -40,12 +41,13 @@ def as_csv(run: RunRecord) -> str:
     writer.writerow(("code", "side", "rule_id", "intent", "merchant", "source", "delta_minor",
                      "currency", "financial_effect_id", "evidence_ids"))
     for item in run.report.result.get("findings", []):
-        amount = item.get("amountDelta", {})
+        amount = item.get("amountDelta")
+        intent = item.get("payoutIntentId")
         text_cells = (
-            item["code"], item["side"], item["ruleId"], item.get("payoutIntentId", {}).get("value", ""),
+            item["code"], item["side"], item["ruleId"], intent["value"] if intent is not None else "",
             item.get("merchantId", ""), item.get("sourceId", ""),
         )
-        writer.writerow((*map(csv_text, text_cells), amount.get("minorUnits", ""), amount.get("currency", ""),
+        writer.writerow((*map(csv_text, text_cells), amount["minorUnits"] if amount is not None else "", amount["currency"] if amount is not None else "",
                          csv_text(item.get("financialEffectId", "")), csv_text(" ".join(item.get("evidenceIds", [])))))
     return buffer.getvalue()
 
@@ -57,14 +59,18 @@ def csv_text(value: str) -> str:
     return value
 
 
-def timeline(run: RunRecord) -> List[Dict[str, Any]]:
-    def group_times(decisions: Iterable[Dict[str, str]]) -> Dict[str, list]:
-        grouped: Dict[str, list] = {}
+class TimelineRow(TypedDict):
+    at: str
+    baseline: List[DecisionView]
+    candidate: List[DecisionView]
+
+
+def timeline(run: RunRecord) -> List[TimelineRow]:
+    def group_times(decisions: Iterable[DecisionView]) -> Dict[str, List[DecisionView]]:
+        grouped: Dict[str, List[DecisionView]] = {}
         for decision in decisions:
             grouped.setdefault(decision["observedAt"], []).append(decision)
         return grouped
-
-    from datetime import datetime
 
     result = run.report.result
     baseline = group_times(result["baseline"].get("decisions", []))

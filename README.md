@@ -44,7 +44,7 @@ python tools/check_contract.py
 python tools/test.py
 ```
 
-The suites check the generated contract, a real Python–Go gRPC round trip, financial arithmetic, reference scenarios, SQLite history and browser routes.
+The suites check the generated contract, a real Python–Go gRPC round trip, financial arithmetic, reference scenarios, SQLite history and browser routes. Strict mypy checks the Python application, persistence and report types.
 
 is repository contains the design, reference case and contract. The replay engine and browser app are planned. The verification command generates both bindings, checks a Python Protobuf round trip and compiles the Go bindings. The live gRPC round trip is part of the next milestone.
 
