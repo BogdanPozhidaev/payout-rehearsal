@@ -1,0 +1,7 @@
+grpcio==1.76.0
+grpcio-health-checking==1.76.0
+protobuf==6.33.5
+fastapi==0.115.14
+uvicorn==0.34.3
+Jinja2==3.1.6
+python-multipart==0.0.20

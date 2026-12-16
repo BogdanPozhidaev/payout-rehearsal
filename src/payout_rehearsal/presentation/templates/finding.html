@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ finding.code|label }} · Payout Rehearsal{% endblock %}
+{% block body %}
+<div class="report-heading">
+  <div>
+    <a class="crumb" href="/runs/{{ run.id }}">Back to run</a>
+    <h1>{{ finding.code|label }}</h1>
+    <p>{{ finding.side|label }} · <span class="mono">{{ finding.ruleId }}</span></p>
+  </div>
+  {% if finding.amountDelta %}<p class="amount">{{ finding.amountDelta|money }}</p>{% endif %}
+</div>
+<section aria-labelledby="evidence">
+  <h2 id="evidence">Source records</h2>
+  {% if evidence %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Record</th><th scope="col">Source</th><th scope="col">Occurred (UTC)</th><th scope="col">Observed (UTC)</th></tr></thead>
+      <tbody>{% for record in evidence %}
+        <tr><td class="mono">{{ record.record }}<small>{{ record.kind }}{% if record.stream %} · {{ record.stream }}{% endif %}</small></td>
+          <td>{{ record.source }}</td><td class="mono">{{ record.occurred_at }}</td><td class="mono">{{ record.observed_at }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}<p class="empty">No linked source records for this finding.</p>{% endif %}
+</section>
+{% if postings %}
+<section aria-labelledby="postings">
+  <h2 id="postings">Linked postings</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Side</th><th scope="col">Debit</th><th scope="col">Credit</th><th scope="col">Amount</th></tr></thead>
+    <tbody>{% for side, posting in postings %}
+      <tr><td>{{ side|capitalize }}</td><td class="mono">{{ posting.debitAccountId }}</td><td class="mono">{{ posting.creditAccountId }}</td><td class="mono">{{ posting.amount|money }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

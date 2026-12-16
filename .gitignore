@@ -12,3 +12,5 @@ __pycache__/
 *.key
 .DS_Store
 Thumbs.db
+/engine/internal/gen/
+/src/rehearsal/

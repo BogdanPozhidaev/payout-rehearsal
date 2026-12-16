@@ -29,6 +29,7 @@ message ReplaySpec {
     SimulationSpec simulation = 3;
     ObservedSpec observed = 4;
   }
+  optional uint32 pending_grace_seconds = 5;
 }
 
 message SimulationSpec {
@@ -77,6 +78,14 @@ message SourceCoverage {
   google.protobuf.Timestamp through_inclusive = 3;
   CoverageStatus status = 4;
   string sha256_hex = 5;
+  SourceKind kind = 6;
+}
+
+enum SourceKind {
+  SOURCE_KIND_UNSPECIFIED = 0;
+  SOURCE_KIND_APPLICATION = 1;
+  SOURCE_KIND_PROVIDER = 2;
+  SOURCE_KIND_SETTLEMENT = 3;
 }
 
 enum CoverageStatus {
@@ -110,6 +119,7 @@ message Event {
     ProviderObservation provider_observation = 8;
     SettlementConfirmed settlement_confirmed = 9;
     ReturnConfirmed return_confirmed = 10;
+    AttemptDispatched retry_opportunity = 11;
   }
 }
 

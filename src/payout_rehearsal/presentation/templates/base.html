@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Payout Rehearsal{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='/app.css') }}">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="wordmark" href="/">Payout Rehearsal</a>
+      <a class="nav-link" href="/">Run history</a>
+    </div>
+  </header>
+  <main class="shell" id="content">{% block body %}{% endblock %}</main>
+</body>
+</html>

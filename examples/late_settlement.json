@@ -1,0 +1,224 @@
+{
+  "requestId": "reference-case",
+  "contractRevision": 1,
+  "spec": {
+    "switchAt": "2026-01-15T10:00:00Z",
+    "reportAt": "2026-01-15T10:01:00Z",
+    "simulation": {
+      "baselinePolicyVersion": "preserve-attempt-v1",
+      "candidatePolicyVersion": "retry-unknown-v1"
+    }
+  },
+  "openingBalances": [
+    {
+      "merchantId": "seller-001",
+      "amount": {
+        "currency": "RUB",
+        "minorUnits": "120000"
+      }
+    }
+  ],
+  "events": [
+    {
+      "eventId": "request",
+      "source": {
+        "sourceId": "app",
+        "recordId": "request"
+      },
+      "occurredAt": "2026-01-15T09:59:50Z",
+      "observedAt": "2026-01-15T09:59:50Z",
+      "payoutRequested": {
+        "payoutIntentId": {
+          "value": "intent-001"
+        },
+        "merchantId": "seller-001",
+        "amount": {
+          "currency": "RUB",
+          "minorUnits": "120000"
+        }
+      }
+    },
+    {
+      "eventId": "dispatch-a",
+      "source": {
+        "sourceId": "app",
+        "recordId": "dispatch-a"
+      },
+      "occurredAt": "2026-01-15T09:59:54Z",
+      "observedAt": "2026-01-15T09:59:54Z",
+      "attemptDispatched": {
+        "payoutIntentId": {
+          "value": "intent-001"
+        },
+        "attemptId": {
+          "value": "A"
+        },
+        "providerId": "old",
+        "providerAccountId": "synthetic-account"
+      }
+    },
+    {
+      "eventId": "retry",
+      "source": {
+        "sourceId": "app",
+        "recordId": "retry"
+      },
+      "occurredAt": "2026-01-15T10:00:03Z",
+      "observedAt": "2026-01-15T10:00:03Z",
+      "retryOpportunity": {
+        "payoutIntentId": {
+          "value": "intent-001"
+        },
+        "attemptId": {
+          "value": "B"
+        },
+        "providerId": "new",
+        "providerAccountId": "synthetic-account"
+      }
+    },
+    {
+      "eventId": "accept-b",
+      "source": {
+        "sourceId": "provider",
+        "recordId": "accept-b"
+      },
+      "occurredAt": "2026-01-15T10:00:04Z",
+      "observedAt": "2026-01-15T10:00:04Z",
+      "providerObservation": {
+        "attemptId": {
+          "value": "B"
+        },
+        "transfer": {
+          "providerId": "new",
+          "providerAccountId": "synthetic-account",
+          "transferId": "synthetic-transfer-new"
+        },
+        "status": "PROVIDER_STATUS_ACCEPTED"
+      },
+      "streamId": "retry-unknown-v1"
+    },
+    {
+      "eventId": "accept-a",
+      "source": {
+        "sourceId": "provider",
+        "recordId": "accept-a"
+      },
+      "occurredAt": "2026-01-15T09:59:55Z",
+      "observedAt": "2026-01-15T10:00:17Z",
+      "providerObservation": {
+        "attemptId": {
+          "value": "A"
+        },
+        "transfer": {
+          "providerId": "old",
+          "providerAccountId": "synthetic-account",
+          "transferId": "synthetic-transfer-old"
+        },
+        "status": "PROVIDER_STATUS_ACCEPTED"
+      }
+    },
+    {
+      "eventId": "settle-a",
+      "source": {
+        "sourceId": "bank",
+        "recordId": "settle-a"
+      },
+      "occurredAt": "2026-01-15T10:00:18Z",
+      "observedAt": "2026-01-15T10:00:18Z",
+      "settlementConfirmed": {
+        "transfer": {
+          "providerId": "old",
+          "providerAccountId": "synthetic-account",
+          "transferId": "synthetic-transfer-old"
+        },
+        "settlementRef": "settlement-a",
+        "amount": {
+          "currency": "RUB",
+          "minorUnits": "120000"
+        }
+      }
+    },
+    {
+      "eventId": "settle-a",
+      "source": {
+        "sourceId": "bank",
+        "recordId": "settle-a-redelivery"
+      },
+      "occurredAt": "2026-01-15T10:00:18Z",
+      "observedAt": "2026-01-15T10:00:20Z",
+      "settlementConfirmed": {
+        "transfer": {
+          "providerId": "old",
+          "providerAccountId": "synthetic-account",
+          "transferId": "synthetic-transfer-old"
+        },
+        "settlementRef": "settlement-a",
+        "amount": {
+          "currency": "RUB",
+          "minorUnits": "120000"
+        }
+      }
+    },
+    {
+      "eventId": "settle-b",
+      "source": {
+        "sourceId": "bank",
+        "recordId": "settle-b"
+      },
+      "occurredAt": "2026-01-15T10:00:25Z",
+      "observedAt": "2026-01-15T10:00:25Z",
+      "settlementConfirmed": {
+        "transfer": {
+          "providerId": "new",
+          "providerAccountId": "synthetic-account",
+          "transferId": "synthetic-transfer-new"
+        },
+        "settlementRef": "settlement-b",
+        "amount": {
+          "currency": "RUB",
+          "minorUnits": "120000"
+        }
+      },
+      "streamId": "retry-unknown-v1"
+    }
+  ],
+  "expectedOutcomes": [
+    {
+      "payoutIntentId": {
+        "value": "intent-001"
+      },
+      "state": "PAYOUT_STATE_SETTLED",
+      "netPaid": {
+        "currency": "RUB",
+        "minorUnits": "120000"
+      },
+      "settledTransferCount": 1
+    }
+  ],
+  "manifest": {
+    "datasetId": "late-settlement-demo-v1",
+    "sources": [
+      {
+        "sourceId": "app",
+        "kind": "SOURCE_KIND_APPLICATION",
+        "status": "COVERAGE_STATUS_COMPLETE",
+        "fromInclusive": "2026-01-15T09:59:00Z",
+        "throughInclusive": "2026-01-15T10:01:00Z"
+      },
+      {
+        "sourceId": "provider",
+        "kind": "SOURCE_KIND_PROVIDER",
+        "status": "COVERAGE_STATUS_COMPLETE",
+        "fromInclusive": "2026-01-15T09:59:00Z",
+        "throughInclusive": "2026-01-15T10:01:00Z"
+      },
+      {
+        "sourceId": "bank",
+        "kind": "SOURCE_KIND_SETTLEMENT",
+        "status": "COVERAGE_STATUS_COMPLETE",
+        "fromInclusive": "2026-01-15T09:59:00Z",
+        "throughInclusive": "2026-01-15T10:01:00Z"
+      }
+    ]
+  }
+}

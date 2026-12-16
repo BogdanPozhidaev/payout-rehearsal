@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="hero">
+  <div>
+    <h1>Rehearse a payout cutover.</h1>
+    <p>Compare the original and replacement paths when a settlement confirmation arrives after the switch.</p>
+  </div>
+  <form method="post" action="/runs">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <button class="button" type="submit">Run synthetic scenario</button>
+  </form>
+</section>
+{% if error %}<p class="warning" role="alert">{{ error }}</p>{% endif %}
+<section aria-labelledby="history">
+  <h2 id="history">Run history</h2>
+  {% if runs %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Dataset</th><th scope="col">Result</th><th scope="col">Run time (UTC)</th></tr></thead>
+      <tbody>
+        {% for run in runs %}
+        <tr><td><a href="/runs/{{ run.id }}">{{ run.dataset_id }}</a></td>
+          <td><span class="status {{ run.status.name|lower }}">{{ run.status.value|label }}</span></td>
+          <td class="mono">{{ run.created_at }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="empty">Run the synthetic scenario to see evidence here.</p>
+  {% endif %}
+</section>
+{% endblock %}
