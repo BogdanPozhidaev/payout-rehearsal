@@ -1,64 +1,88 @@
 # Payout Rehearsal
 
+**What happens if you retry a payout while the first provider is still processing it?** Replay the switch, trace a duplicate payment to its source events, then explore how often overpayments appear in a batch of timeout records.
+
+[![CI](https://github.com/BogdanPozhidaev/payout-rehearsal/actions/workflows/contract.yml/badge.svg?branch=main)](https://github.com/BogdanPozhidaev/payout-rehearsal/actions/workflows/contract.yml) ? [Run the demo](#replay-a-provider-switch) ? [Explore the data](#analyze-timeouts) ? [Architecture](ARCHITECTURE.md) ? [MIT](LICENSE)
+
 ![An original Japanese macaque beside two ledgers](assets/cover.jpg)
 
-**A test bench for switching payout providers.** Replay a cutover, reconcile the monetary effects, and trace every discrepancy to the evidence behind it.
+Both examples run locally on synthetic data. They make no calls to payment providers. The workbench accepts normalized event streams. The research pipeline takes a separate tabular export with one row per payout intent.
 
-[![Contract](https://github.com/BogdanPozhidaev/payout-rehearsal/actions/workflows/contract.yml/badge.svg)](https://github.com/BogdanPozhidaev/payout-rehearsal/actions/workflows/contract.yml)
+## Replay a provider switch
 
-## First case
+A seller is owed **RUB 1,200.00**. The first provider accepts the payout, but its confirmation arrives after the switch. The two policies see the same initial events and make different decisions.
 
-A provider accepts a seller payout just before the cutover. The response is lost, and confirmation arrives late. The replacement path sends another payout. The demo reproduces the duplicate settlement and shows why the corrected path keeps the original attempt open until sufficient evidence arrives. [Read the reference case](docs/REFERENCE_SCENARIO.md).
+| Policy | Confirmed transfers | Total paid | Excess |
+| --- | ---: | ---: | ---: |
+| Keep the first attempt open | 1 | RUB 1,200.00 | RUB 0.00 |
+| Retry with the replacement provider | 2 | RUB 2,400.00 | RUB 1,200.00 |
 
-## Architecture
+The [reference case](docs/REFERENCE_SCENARIO.md) also includes a repeated settlement notification. Open **Duplicate settlement** in the report to see which evidence establishes two independent transfers. The balance mismatch reflects the same excess payment.
 
-Python prepares typed inputs and owns the CLI, browser reports and run history. The Go engine owns payout state, replay, ledger postings and reconciliation. The local process uses a generated gRPC client and server from a shared Protobuf contract.
+![Workbench comparing the two paths with links to settlement evidence](assets/workbench.png)
 
-| Artifact | Contents |
-| --- | --- |
-| [Architecture](ARCHITECTURE.md) | Scope, modules, money invariants, uncertainty and UI design |
-| [Go–Python protocol](PROTOCOL.md) | Package boundaries, gRPC lifecycle, types, status codes and failure handling |
-| [Protobuf schema](contracts/rehearsal/v1/rehearsal.proto) | Versioned machine-readable messages and service |
-| [Roadmap](docs/ROADMAP.md) | Acceptance gates from contract to reproducible demo and pilot |
-| [Pilot brief](docs/PILOT.md) | Customer offer, input boundaries and acceptance criteria |
+### Run locally
 
-## Quick start
-
-Create an isolated Python environment with Python 3.12 and Go 1.25 available on PATH. Windows paths with Cyrillic and spaces are supported by the build and tested local transport.
+From the repository root, use an activated Python 3.12 virtual environment with Go 1.25 on PATH.
 
 ```sh
 python -m pip install -r requirements-test.txt
 python tools/build.py
-python tools/run.py demo
 python tools/run.py serve --open
 ```
 
-Open [the workbench on loopback](http://127.0.0.1:8765) to compare the two paths, inspect linked postings and export JSON or CSV. The demo reports RUB 1,200.00 of excess payout and exits with status 2. CLI exit codes are 0 for no findings, 2 for a confirmed discrepancy, 3 for insufficient evidence and 1 for a technical failure. Reports are persisted in local SQLite under `.local/`.
+Select **Run synthetic scenario** at [127.0.0.1:8765](http://127.0.0.1:8765). Inspect the timeline, export JSON or CSV, or revisit a run from local SQLite history in `.local/runs.sqlite3`.
 
-To run another normalized Protobuf JSON request, use `python tools/run.py run path/to/request.json --json`. The [reference request](examples/late_settlement.json) shows the required structure. The application currently accepts normalized JSON and a synthetic scenario. Provider-specific formats, production data access, ML matching and release approval are later work.
+For the CLI, run `python tools/run.py demo`. **Exit code 2 is expected** for this example. To get the full report for a [normalized request](examples/late_settlement.json), run the following command.
 
-## Verification
+```sh
+python tools/run.py run examples/late_settlement.json --json
+```
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | No findings |
+| 1 | Technical failure |
+| 2 | Confirmed discrepancy |
+| 3 | Insufficient evidence |
+
+## Analyze timeouts
+
+The [research notebook](notebooks/01_timeout_analysis.ipynb) examines 50,000 synthetic decisions. On January 17, the generator injects an incident at provider `south`. **40 of 490 resolved payouts (8.16%)** for that provider show excess payment that day. At the end of the observation window, 862 outcomes across both providers remain unknown. The rate excludes them.
+
+![Daily overpayment rate peaks at south on day 17, while unresolved cases rise on day 30](assets/timeout-analysis.png)
+
+This Python workflow runs independently of the Go engine. Use a fresh output directory for each run.
+
+```sh
+python -m pip install -r requirements-data.txt
+python tools/research.py --rows 50000 --seed 42 --out .local/demo
+python tools/check_notebook.py
+```
+
+Open `.build/timeout_analysis.ipynb` for the executed charts and tables. In `.local/demo/`, inspect `summary.csv` for rates by provider and currency, `manifest.json` for provenance, and separate Parquet files for decision-time features and outcome labels.
+
+The [data guide](docs/RESEARCH.md) covers CSV, XLSX, JSON and Parquet imports, validation rules and optional PostgreSQL snapshots. The example demonstrates data preparation and exploratory analysis. No trained model or production loss estimate is included.
+
+## Engineering and verification
+
+| Component | Responsibility |
+| --- | --- |
+| [Go engine](engine/internal) | Replay, payout state, ledger entries and reconciliation |
+| [Protobuf contract](contracts/rehearsal/v1/rehearsal.proto) | Typed local gRPC requests and responses across [Go and Python](PROTOCOL.md) |
+| [Python application](src/payout_rehearsal) | Engine lifecycle, CLI, FastAPI reports and SQLite history |
+| [Research pipeline](src/payout_rehearsal/data) | pandas and NumPy transformations, SciPy intervals and PostgreSQL snapshots |
+
+With both dependency sets installed, run the checks from the repository root.
 
 ```sh
 python tools/check_contract.py
 python tools/test.py
+python -m pytest -o pythonpath=src tests_data -q
 ```
 
-The suites check the generated contract, a real Python–Go gRPC round trip, financial arithmetic, reference scenarios, SQLite history and browser routes. Strict mypy checks the Python application, persistence and report types.
+CI runs replay checks on Windows and Linux and exercises the research workflow in a separate Linux job with PostgreSQL 18. Locally, the database test runs when `RESEARCH_TEST_DSN` points to a disposable database.
 
-is repository contains the design, reference case and contract. The replay engine and browser app are planned. The verification command generates both bindings, checks a Python Protobuf round trip and compiles the Go bindings. The live gRPC round trip is part of the next milestone.
-
-With Python 3.12 and Go 1.25 available on PATH, run the commands below from an isolated Python environment.
-
-```sh
-python -m pip install -r requirements-contract.txt
-python tools/check_contract.py
-```
-
-[Contributing](CONTRIBUTING.md) · [Data handling and private reports](SECURITY.md) · [MIT license](LICENSE)
+[Roadmap](docs/ROADMAP.md) ? [Pilot brief](docs/PILOT.md) ? [Contributing](CONTRIBUTING.md) ? [Data handling and private reports](SECURITY.md)
 
 The original macaque illustration is a quiet tribute to [Punch of Ichikawa Zoo](https://www.city.ichikawa.lg.jp/uploaded/attachment/63035.pdf).
-
-## Offline data analysis
-
-[Explore timeout risk with pandas and SciPy](docs/RESEARCH.md). Generate a seeded cohort, validate four tabular formats, inspect provider-level rates and export separate features and labels. The optional PostgreSQL snapshot store is independent of the replay service.
